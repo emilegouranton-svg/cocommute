@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CoCommute — Prototype</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f0f0f0;
+      min-height: 100vh;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 32px 16px;
+    }
+
+    /* ── Phone shell ── */
+    .phone-shell {
+      width: 375px;
+      background: #fff;
+      border-radius: 40px;
+      border: 1.5px solid #d0d0d0;
+      overflow: hidden;
+      min-height: 720px;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.12);
+    }
+
+    .status-bar {
+      background: #1D9E75;
+      color: white;
+      font-size: 12px;
+      padding: 10px 20px 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* ── Screens ── */
+    .screen { display: none; flex-direction: column; flex: 1; }
+    .screen.active { display: flex; }
+
+    /* ── Header ── */
+    .header {
+      background: #1D9E75;
+      color: white;
+      padding: 16px 20px 20px;
+    }
+    .header h1 { font-size: 22px; font-weight: 600; }
+    .header p  { font-size: 13px; opacity: 0.85; margin-top: 3px; }
+
+    /* ── Content area ── */
+    .content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      background: #f5f5f5;
+    }
+
+    /* ── Cards ── */
+    .card {
+      background: #fff;
+      border-radius: 14px;
+      border: 0.5px solid #e0e0e0;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+    .card-title {
+      font-size: 11px;
+      color: #888;
+      margin-bottom: 8px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    /* ── Section header ── */
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .section-title { font-size: 15px; font-weight: 600; color: #111; }
+
+    /* ── Green badge ── */
+    .green-badge {
+      background: #E1F5EE;
+      color: #0F6E56;
+      border-radius: 20px;
+      font-size: 12px;
+      padding: 3px 10px;
+      font-weight: 600;
+      display: inline-block;
+    }
+
+    /* ── Match rows ── */
+    .match-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 0.5px solid #efefef;
+      cursor: pointer;
+    }
+    .match-row:last-child { border-bottom: none; }
+
+    /* ── Avatars ── */
+    .avatar {
+      width: 40px; height: 40px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px; font-weight: 600; flex-shrink: 0;
+    }
+    .av-green  { background: #E1F5EE; color: #0F6E56; }
+    .av-blue   { background: #E6F1FB; color: #185FA5; }
+    .av-purple { background: #EEEDFE; color: #534AB7; }
+    .av-amber  { background: #FAEEDA; color: #854F0B; }
+
+    .match-info { flex: 1; }
+    .match-name   { font-size: 14px; font-weight: 600; color: #111; }
+    .match-detail { font-size: 12px; color: #888; margin-top: 2px; }
+
+    .match-action {
+      font-size: 12px; font-weight: 600;
+      background: #1D9E75; color: white;
+      border: none; border-radius: 20px;
+      padding: 5px 12px; cursor: pointer;
+    }
+    .match-action:hover { background: #0F6E56; }
+
+    .stars { color: #EF9F27; font-size: 13px; }
+
+    /* ── Stat grid ── */
+    .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .stat-card {
+      background: #f5f5f5;
+      border-radius: 10px;
+      padding: 12px;
+      text-align: center;
+    }
+    .stat-value { font-size: 22px; font-weight: 700; color: #1D9E75; }
+    .stat-label { font-size: 11px; color: #888; margin-top: 3px; }
+
+    /* ── Green Miles progress bar ── */
+    .miles-bar-bg   { background: #f0f0f0; border-radius: 6px; height: 8px; overflow: hidden; }
+    .miles-bar-fill { background: #1D9E75; height: 100%; border-radius: 6px; width: 64%; }
+    .miles-meta     { display: flex; justify-content: space-between; font-size: 11px; color: #888; margin-top: 5px; }
+
+    /* ── Rewards ── */
+    .reward-item {
+      display: flex; align-items: center; gap: 12px;
+      padding: 10px 0; border-bottom: 0.5px solid #efefef;
+    }
+    .reward-item:last-child { border-bottom: none; }
+    .reward-icon {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: #E1F5EE; display: flex; align-items: center;
+      justify-content: center; font-size: 18px; flex-shrink: 0;
+    }
+    .reward-name  { font-size: 14px; font-weight: 600; color: #111; }
+    .reward-miles { font-size: 12px; color: #0F6E56; margin-top: 2px; }
+    .reward-btn {
+      margin-left: auto; font-size: 12px;
+      background: transparent; border: 1px solid #1D9E75;
+      color: #1D9E75; border-radius: 20px; padding: 4px 10px; cursor: pointer;
+    }
+    .reward-btn:hover { background: #E1F5EE; }
+    .reward-btn.active { background: #1D9E75; color: white; }
+
+    /* ── Trip rows ── */
+    .trip-row {
+      display: flex; align-items: center; gap: 12px;
+      padding: 10px 0; border-bottom: 0.5px solid #efefef;
+    }
+    .trip-row:last-child { border-bottom: none; }
+    .trip-date  { font-size: 11px; color: #888; width: 36px; text-align: center; line-height: 1.4; }
+    .trip-name  { font-size: 14px; font-weight: 600; color: #111; }
+    .trip-route { font-size: 12px; color: #888; }
+    .trip-co2   { font-size: 12px; color: #1D9E75; font-weight: 600; white-space: nowrap; }
+
+    /* ── Profile ── */
+    .profile-header { text-align: center; padding: 8px 0 16px; }
+    .profile-avatar {
+      width: 64px; height: 64px; border-radius: 50%;
+      background: #E1F5EE; color: #0F6E56;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 22px; font-weight: 700; margin: 0 auto 8px;
+    }
+    .profile-name { font-size: 18px; font-weight: 700; color: #111; }
+    .profile-role { font-size: 13px; color: #888; }
+
+    .badge-row  { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; justify-content: center; }
+    .badge      { background: #FAEEDA; color: #854F0B; font-size: 11px; border-radius: 20px; padding: 3px 10px; font-weight: 600; }
+    .badge.green { background: #E1F5EE; color: #0F6E56; }
+
+    /* ── Settings toggle ── */
+    .setting-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px 0; border-bottom: 0.5px solid #efefef;
+      font-size: 14px; color: #111;
+    }
+    .setting-row:last-child { border-bottom: none; }
+    .toggle {
+      width: 36px; height: 20px; border-radius: 10px;
+      background: #1D9E75; position: relative; cursor: pointer; flex-shrink: 0;
+      transition: background 0.2s;
+    }
+    .toggle.off { background: #ddd; }
+    .toggle::after {
+      content: ''; position: absolute; width: 16px; height: 16px;
+      background: white; border-radius: 50%; top: 2px; right: 2px; transition: 0.2s;
+    }
+    .toggle.off::after { right: auto; left: 2px; }
+
+    /* ── Chat ── */
+    .chat-header {
+      background: #1D9E75; color: white;
+      padding: 14px 20px;
+      display: flex; align-items: center; gap: 12px;
+    }
+    .chat-back {
+      background: transparent; border: none; color: white;
+      font-size: 22px; cursor: pointer; padding: 0; line-height: 1;
+    }
+    .chat-bubble {
+      background: #f0f0f0; border-radius: 16px 16px 16px 4px;
+      padding: 8px 12px; font-size: 13px; color: #111;
+      max-width: 75%; margin-bottom: 6px; line-height: 1.5;
+    }
+    .chat-bubble.me {
+      background: #1D9E75; color: white;
+      border-radius: 16px 16px 4px 16px;
+      margin-left: auto;
+    }
+    .chat-messages {
+      flex: 1; padding: 14px 16px;
+      overflow-y: auto; background: #f5f5f5;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .chat-input-row {
+      display: flex; gap: 8px; padding: 12px 16px;
+      background: #fff; border-top: 0.5px solid #efefef;
+      align-items: center;
+    }
+    .chat-input {
+      flex: 1; border-radius: 20px; border: 1px solid #ddd;
+      padding: 8px 14px; font-size: 13px; background: #f5f5f5;
+      color: #111; outline: none;
+    }
+    .chat-input:focus { border-color: #1D9E75; }
+    .chat-send {
+      width: 36px; height: 36px; border-radius: 50%;
+      background: #1D9E75; border: none; color: white;
+      font-size: 18px; cursor: pointer; display: flex;
+      align-items: center; justify-content: center;
+    }
+    .chat-send:hover { background: #0F6E56; }
+
+    /* ── Inputs in form ── */
+    .form-input {
+      width: 100%;
+      border-radius: 10px;
+      border: 1px solid #ddd;
+      padding: 10px 12px;
+      font-size: 13px;
+      background: #f5f5f5;
+      color: #111;
+      outline: none;
+    }
+    .form-input:focus { border-color: #1D9E75; background: #fff; }
+    .btn-primary {
+      width: 100%; background: #1D9E75; color: white;
+      border: none; border-radius: 10px; padding: 12px;
+      font-size: 14px; font-weight: 600; cursor: pointer;
+    }
+    .btn-primary:hover { background: #0F6E56; }
+
+    /* ── Bottom nav ── */
+    .nav-bar {
+      background: #fff;
+      border-top: 0.5px solid #e8e8e8;
+      display: flex;
+      padding: 8px 0 16px;
+    }
+    .nav-item {
+      flex: 1; display: flex; flex-direction: column;
+      align-items: center; gap: 3px; cursor: pointer;
+      color: #aaa; font-size: 10px; font-weight: 500;
+      border: none; background: transparent; padding: 4px 0;
+    }
+    .nav-item.active { color: #1D9E75; }
+    .nav-icon { font-size: 20px; line-height: 1; }
+
+    /* ── Misc ── */
+    .info-row {
+      display: flex; justify-content: space-between;
+      font-size: 14px; padding: 7px 0;
+      border-bottom: 0.5px solid #efefef;
+    }
+    .info-row:last-child { border-bottom: none; }
+    .info-label { color: #888; }
+    .info-value { color: #111; font-weight: 500; }
+    .info-value.green { color: #1D9E75; font-weight: 600; }
+  </style>
+</head>
+<body>
+
+<div class="phone-shell">
+  <div class="status-bar">
+    <span>9:41</span>
+    <span style="font-weight:600;">CoCommute</span>
+    <span>●●●</span>
+  </div>
+
+  <!-- ════════════════════════════════ ACCUEIL ════════════════════════════════ -->
+  <div class="screen active" id="screen-home">
+    <div class="header">
+      <h1>Bonjour, Sophie</h1>
+      <p>Mardi 8 avril · Direction La Défense</p>
+    </div>
+
+    <div class="content">
+
+      <!-- Matchs du jour -->
+      <div class="card">
+        <div class="section-header">
+          <span class="section-title">Matchs du jour</span>
+          <span class="green-badge">3 disponibles</span>
+        </div>
+        <div class="match-row" onclick="show('chat')">
+          <div class="avatar av-green">MC</div>
+          <div class="match-info">
+            <div class="match-name">Marc Clément</div>
+            <div class="match-detail">Dép. 8h15 · 2,4 km · <span class="stars">★★★★★</span></div>
+          </div>
+          <button class="match-action" onclick="show('chat'); event.stopPropagation();">Rejoindre</button>
+        </div>
+        <div class="match-row">
+          <div class="avatar av-blue">AL</div>
+          <div class="match-info">
+            <div class="match-name">Alice Lefèvre</div>
+            <div class="match-detail">Dép. 8h30 · 3,1 km · <span class="stars">★★★★☆</span></div>
+          </div>
+          <button class="match-action">Rejoindre</button>
+        </div>
+        <div class="match-row">
+          <div class="avatar av-purple">TR</div>
+          <div class="match-info">
+            <div class="match-name">Thomas Roux</div>
+            <div class="match-detail">Dép. 8h45 · 1,8 km · <span class="stars">★★★★★</span></div>
+          </div>
+          <button class="match-action">Rejoindre</button>
+        </div>
+      </div>
+
+      <!-- Green Miles -->
+      <div class="card">
+        <div class="card-title">Mes Green Miles</div>
+        <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:10px;">
+          <span style="font-size:28px; font-weight:700; color:#1D9E75;">1 280</span>
+          <span class="green-badge">+45 ce mois</span>
+        </div>
+        <div class="miles-bar-bg"><div class="miles-bar-fill"></div></div>
+        <div class="miles-meta">
+          <span>Niveau Éco</span>
+          <span>1 280 / 2 000 pour Niveau Vert</span>
+        </div>
+      </div>
+
+      <!-- Impact semaine -->
+      <div class="card">
+        <div class="card-title" style="margin-bottom:10px;">Impact de la semaine</div>
+        <div class="stat-grid">
+          <div class="stat-card"><div class="stat-value">4</div><div class="stat-label">Trajets partagés</div></div>
+          <div class="stat-card"><div class="stat-value">12,4</div><div class="stat-label">kg CO₂ évités</div></div>
+          <div class="stat-card"><div class="stat-value">18€</div><div class="stat-label">Économisés</div></div>
+          <div class="stat-card"><div class="stat-value">38</div><div class="stat-label">km partagés</div></div>
+        </div>
+      </div>
+
+    </div>
+
+    <nav class="nav-bar">
+      <button class="nav-item active" onclick="show('home')"><span class="nav-icon">🏠</span>Accueil</button>
+      <button class="nav-item" onclick="show('trips')"><span class="nav-icon">🚗</span>Trajets</button>
+      <button class="nav-item" onclick="show('rewards')"><span class="nav-icon">🌿</span>Récompenses</button>
+      <button class="nav-item" onclick="show('profile')"><span class="nav-icon">👤</span>Profil</button>
+    </nav>
+  </div>
+
+  <!-- ════════════════════════════════ TRAJETS ════════════════════════════════ -->
+  <div class="screen" id="screen-trips">
+    <div class="header">
+      <h1>Mes trajets</h1>
+      <p>Historique &amp; planification</p>
+    </div>
+
+    <div class="content">
+
+      <div class="card">
+        <div class="section-header">
+          <span class="section-title">Trajet récurrent</span>
+          <span class="green-badge">Actif</span>
+        </div>
+        <div style="font-size:14px; font-weight:600; color:#111; margin-bottom:4px;">Maisons-Laffitte → La Défense</div>
+        <div style="font-size:13px; color:#888;">Lun – Ven · Départ 8h20 · avec Marc Clément</div>
+      </div>
+
+      <div class="card">
+        <div class="section-title" style="margin-bottom:12px;">Historique récent</div>
+        <div class="trip-row">
+          <div class="trip-date">07<br>avr</div>
+          <div class="trip-info"><div class="trip-name">Marc Clément</div><div class="trip-route">Maisons-Laffitte → La Défense · 9,5 km</div></div>
+          <div class="trip-co2">-3,1 kg CO₂</div>
+        </div>
+        <div class="trip-row">
+          <div class="trip-date">06<br>avr</div>
+          <div class="trip-info"><div class="trip-name">Alice Lefèvre</div><div class="trip-route">Maisons-Laffitte → La Défense · 9,2 km</div></div>
+          <div class="trip-co2">-3,0 kg CO₂</div>
+        </div>
+        <div class="trip-row">
+          <div class="trip-date">04<br>avr</div>
+          <div class="trip-info"><div class="trip-name">Thomas Roux</div><div class="trip-route">Maisons-Laffitte → La Défense · 9,5 km</div></div>
+          <div class="trip-co2">-3,1 kg CO₂</div>
+        </div>
+        <div class="trip-row">
+          <div class="trip-date">03<br>avr</div>
+          <div class="trip-info"><div class="trip-name">Marc Clément</div><div class="trip-route">Maisons-Laffitte → La Défense · 9,5 km</div></div>
+          <div class="trip-co2">-3,2 kg CO₂</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title" style="margin-bottom:12px;">Planifier un trajet</div>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <input class="form-input" placeholder="Départ (adresse ou entreprise)" />
+          <input class="form-input" placeholder="Arrivée" />
+          <input class="form-input" type="date" />
+          <button class="btn-primary" onclick="show('home')">Trouver des collègues</button>
+        </div>
+      </div>
+
+    </div>
+
+    <nav class="nav-bar">
+      <button class="nav-item" onclick="show('home')"><span class="nav-icon">🏠</span>Accueil</button>
+      <button class="nav-item active" onclick="show('trips')"><span class="nav-icon">🚗</span>Trajets</button>
+      <button class="nav-item" onclick="show('rewards')"><span class="nav-icon">🌿</span>Récompenses</button>
+      <button class="nav-item" onclick="show('profile')"><span class="nav-icon">👤</span>Profil</button>
+    </nav>
+  </div>
+
+  <!-- ════════════════════════════════ RÉCOMPENSES ════════════════════════════════ -->
+  <div class="screen" id="screen-rewards">
+    <div class="header">
+      <h1>Green Miles</h1>
+      <p>1 280 points · Niveau Éco</p>
+    </div>
+
+    <div class="content">
+
+      <div class="card">
+        <div class="miles-bar-bg" style="height:10px; margin-bottom:8px;"><div class="miles-bar-fill" style="height:100%;"></div></div>
+        <div class="miles-meta"><span>1 280 / 2 000 pts pour passer Niveau Vert</span></div>
+      </div>
+
+      <div class="card">
+        <div class="section-title" style="margin-bottom:12px;">Partenaires écoresponsables</div>
+        <div class="reward-item">
+          <div class="reward-icon">🌱</div>
+          <div><div class="reward-name">Naturalia</div><div class="reward-miles">500 pts → -10% en magasin</div></div>
+          <button class="reward-btn">Obtenir</button>
+        </div>
+        <div class="reward-item">
+          <div class="reward-icon">🚲</div>
+          <div><div class="reward-name">Cyclable Paris</div><div class="reward-miles">800 pts → -15% accessoires vélo</div></div>
+          <button class="reward-btn">Obtenir</button>
+        </div>
+        <div class="reward-item">
+          <div class="reward-icon">☕</div>
+          <div><div class="reward-name">Café Joyeux</div><div class="reward-miles">300 pts → 1 café offert</div></div>
+          <button class="reward-btn active">Utiliser</button>
+        </div>
+        <div class="reward-item">
+          <div class="reward-icon">🎁</div>
+          <div><div class="reward-name">Bon cadeau entreprise</div><div class="reward-miles">1 000 pts → 20€ crédit restaurant</div></div>
+          <button class="reward-btn">Obtenir</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title" style="margin-bottom:10px;">Mes badges</div>
+        <div class="badge-row">
+          <span class="badge green">Premier trajet</span>
+          <span class="badge green">10 trajets</span>
+          <span class="badge">50 kg CO₂</span>
+          <span class="badge green">Super passager</span>
+        </div>
+      </div>
+
+    </div>
+
+    <nav class="nav-bar">
+      <button class="nav-item" onclick="show('home')"><span class="nav-icon">🏠</span>Accueil</button>
+      <button class="nav-item" onclick="show('trips')"><span class="nav-icon">🚗</span>Trajets</button>
+      <button class="nav-item active" onclick="show('rewards')"><span class="nav-icon">🌿</span>Récompenses</button>
+      <button class="nav-item" onclick="show('profile')"><span class="nav-icon">👤</span>Profil</button>
+    </nav>
+  </div>
+
+  <!-- ════════════════════════════════ PROFIL ════════════════════════════════ -->
+  <div class="screen" id="screen-profile">
+    <div class="header">
+      <h1>Mon profil</h1>
+    </div>
+
+    <div class="content">
+
+      <div class="card">
+        <div class="profile-header">
+          <div class="profile-avatar">SP</div>
+          <div class="profile-name">Sophie Perrin</div>
+          <div class="profile-role">Ingénieure · TechCorp La Défense</div>
+          <div style="margin-top:8px;">
+            <span class="stars">★★★★★</span>
+            <span style="font-size:13px; color:#888;"> 4,9 / 5 · 23 avis</span>
+          </div>
+        </div>
+        <div class="stat-grid" style="margin-top:4px;">
+          <div class="stat-card"><div class="stat-value">47</div><div class="stat-label">Trajets total</div></div>
+          <div class="stat-card"><div class="stat-value">61</div><div class="stat-label">kg CO₂ évités</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title" style="margin-bottom:12px;">Préférences</div>
+        <div class="setting-row">
+          <span>Covoiturage récurrent</span>
+          <div class="toggle" onclick="this.classList.toggle('off')"></div>
+        </div>
+        <div class="setting-row">
+          <span>Notifications matchs</span>
+          <div class="toggle" onclick="this.classList.toggle('off')"></div>
+        </div>
+        <div class="setting-row">
+          <span>Musique en voiture</span>
+          <div class="toggle off" onclick="this.classList.toggle('off')"></div>
+        </div>
+        <div class="setting-row">
+          <span>Mode passager uniquement</span>
+          <div class="toggle off" onclick="this.classList.toggle('off')"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title" style="margin-bottom:12px;">Mon entreprise</div>
+        <div class="info-row">
+          <span class="info-label">Entreprise</span>
+          <span class="info-value">TechCorp</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">CO₂ équipe (mois)</span>
+          <span class="info-value green">-234 kg</span>
+        </div>
+      </div>
+
+    </div>
+
+    <nav class="nav-bar">
+      <button class="nav-item" onclick="show('home')"><span class="nav-icon">🏠</span>Accueil</button>
+      <button class="nav-item" onclick="show('trips')"><span class="nav-icon">🚗</span>Trajets</button>
+      <button class="nav-item" onclick="show('rewards')"><span class="nav-icon">🌿</span>Récompenses</button>
+      <button class="nav-item active" onclick="show('profile')"><span class="nav-icon">👤</span>Profil</button>
+    </nav>
+  </div>
+
+  <!-- ════════════════════════════════ CHAT ════════════════════════════════ -->
+  <div class="screen" id="screen-chat">
+    <div class="chat-header">
+      <button class="chat-back" onclick="show('home')">←</button>
+      <div class="avatar av-green" style="width:34px;height:34px;font-size:12px;">MC</div>
+      <div>
+        <div style="font-size:15px; font-weight:600;">Marc Clément</div>
+        <div style="font-size:11px; opacity:0.85;">Dép. 8h15 · Maisons-Laffitte</div>
+      </div>
+    </div>
+
+    <div class="chat-messages">
+      <div class="chat-bubble">Salut Sophie ! Je passe à ton niveau vers 8h10, ça te va ?</div>
+      <div class="chat-bubble me">Parfait, je serai prête ! On prend l'A13 ?</div>
+      <div class="chat-bubble">Oui, c'est le plus rapide ce matin. On cumule encore des Green Miles !</div>
+      <div class="chat-bubble me">Super ! À tout à l'heure 🌱</div>
+    </div>
+
+    <div class="chat-input-row">
+      <input class="chat-input" placeholder="Écrire un message..." id="chatInput"
+        onkeydown="if(event.key==='Enter') sendMsg()" />
+      <button class="chat-send" onclick="sendMsg()">→</button>
+    </div>
+  </div>
+
+</div><!-- /phone-shell -->
+
+<script>
+  // ── Navigation ────────────────────────────────────────────────
+  function show(screenId) {
+    document.querySelectorAll('.screen').forEach(el => el.classList.remove('active'));
+    document.getElementById('screen-' + screenId).classList.add('active');
+  }
+
+  // ── Chat : envoi de messages ──────────────────────────────────
+  function sendMsg() {
+    const input = document.getElementById('chatInput');
+    const text = input.value.trim();
+    if (!text) return;
+
+    const bubble = document.createElement('div');
+    bubble.className = 'chat-bubble me';
+    bubble.textContent = text;
+
+    const messages = document.querySelector('.chat-messages');
+    messages.appendChild(bubble);
+    messages.scrollTop = messages.scrollHeight;
+    input.value = '';
+  }
+</script>
+
+</body>
+</html>
